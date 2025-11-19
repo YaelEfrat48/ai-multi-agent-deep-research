@@ -4,30 +4,48 @@ from planner_agent import planner_agent, WebSearchItem, WebSearchPlan
 from writer_agent import writer_agent, ReportData
 from email_agent import email_agent
 import asyncio
+import litellm
+import os
+import httpx
+import urllib3
+import warnings
+
+# Disable SSL verification and warnings
+litellm.ssl_verify = False
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+warnings.filterwarnings('ignore', message='.*SSL.*')
+
+# Configure httpx for the agents SDK
+import openai
+openai.httpx_client = httpx.Client(verify=False)
+openai.httpx_async_client = httpx.AsyncClient(verify=False)
+
 
 class ResearchManager:
 
     async def run(self, query: str):
         """ Run the deep research process, yielding the status updates and the final report"""
-        trace_id = gen_trace_id()
-        with trace("Research trace", trace_id=trace_id):
-            print(f"View trace: https://platform.openai.com/traces/trace?trace_id={trace_id}")
-            yield f"View trace: https://platform.openai.com/traces/trace?trace_id={trace_id}"
-            print("Starting research...")
-            search_plan = await self.plan_searches(query)
-            yield "Searches planned, starting to search..."     
-            search_results = await self.perform_searches(search_plan)
-            yield "Searches complete, writing report..."
-            report = await self.write_report(query, search_results)
-            yield "Report written, sending email..."
-            await self.send_email(report)
-            yield "Email sent, research complete"
-            yield report.markdown_report
+        # trace_id = gen_trace_id()
+        # with trace("Research trace", trace_id=trace_id):
+        litellm.ssl_verify = False
+        # print(f"View trace: https://platform.openai.com/traces/trace?trace_id={trace_id}")
+        # yield f"View trace: https://platform.openai.com/traces/trace?trace_id={trace_id}"
+        print("Starting research...")
+        search_plan = await self.plan_searches(query)
+        yield "Searches planned, starting to search..."     
+        search_results = await self.perform_searches(search_plan)
+        yield "Searches complete, writing report..."
+        report = await self.write_report(query, search_results)
+        yield "Report written, sending email..."
+        await self.send_email(report)
+        yield "Email sent, research complete"
+        yield report.markdown_report
         
 
     async def plan_searches(self, query: str) -> WebSearchPlan:
         """ Plan the searches to perform for the query """
         print("Planning searches...")
+
         result = await Runner.run(
             planner_agent,
             f"Query: {query}",

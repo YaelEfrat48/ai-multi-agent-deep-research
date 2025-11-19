@@ -1,0 +1,9 @@
+gradio
+python-dotenv
+openai-agents-sdk
+openai
+httpx
+requests
+pydantic
+litellm
+sendgrid

@@ -1,4 +1,17 @@
-from agents import Agent, WebSearchTool, ModelSettings
+from agents import Agent, WebSearchTool, ModelSettings, function_tool , OpenAIChatCompletionsModel
+from agents.extensions.models.litellm_model import LitellmModel
+import litellm
+import os
+import requests
+import httpx
+from openai import AsyncOpenAI
+
+# Disable SSL verification for corporate network
+litellm.ssl_verify = False
+
+# Configure httpx client for LiteLLM to bypass SSL
+litellm.client_session = httpx.Client(verify=False)
+litellm.aclient_session = httpx.AsyncClient(verify=False)
 
 INSTRUCTIONS = (
     "You are a research assistant. Given a search term, you search the web for that term and "
@@ -8,10 +21,36 @@ INSTRUCTIONS = (
     "essence and ignore any fluff. Do not include any additional commentary other than the summary itself."
 )
 
+# AZUREOPENAIMODEL = LitellmModel(
+#     model=f"azure/{os.environ['AZURE_OPENAI_DEPLOYMENT_NAME']}",
+#     base_url=os.environ["AZURE_API_BASE"],
+#     api_key=os.environ["AZURE_API_KEY"],
+# )
+
+GEMINI_MODEL = OpenAIChatCompletionsModel(model="gemini-2.5-pro",
+                                          openai_client=AsyncOpenAI(
+                                              base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+                                              api_key=os.getenv('GEMINI_API_KEY'),
+                                              http_client=httpx.AsyncClient(verify=False)
+                                          )
+                                         )
+
+@function_tool
+def ddg_lite(query: str) -> str:
+    """Keyless DuckDuckGo LITE search page."""
+    resp = requests.get(
+        "https://lite.duckduckgo.com/lite/",
+        params={"q": query},
+        verify=False,
+        timeout=10
+    )
+    resp.raise_for_status()
+    return resp.text
+
 search_agent = Agent(
     name="Search agent",
     instructions=INSTRUCTIONS,
-    tools=[WebSearchTool(search_context_size="low")],
-    model="gpt-4o-mini",
+    tools=[ddg_lite],
+    model=GEMINI_MODEL,
     model_settings=ModelSettings(tool_choice="required"),
 )

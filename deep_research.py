@@ -1,6 +1,10 @@
 import gradio as gr
 from dotenv import load_dotenv
 from research_manager import ResearchManager
+import litellm
+
+# Disable SSL verification for corporate network
+litellm.ssl_verify = False
 
 load_dotenv(override=True)
 
